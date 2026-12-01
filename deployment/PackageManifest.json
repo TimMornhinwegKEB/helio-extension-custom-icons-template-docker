@@ -1,0 +1,17 @@
+{
+ "name": "HelioIcons",
+ "version": "0.0.1",
+ "metadata": {
+  "displayName": "HELIO Custom Icons",
+  "description": "Manage custom SVG icons and build downloadable HELIO icon extensions.",
+  "icon": "",
+  "author": "KEB Automation KG",
+  "licence": "internal usage only"
+ },
+ "services": [
+  {
+   "name": "HelioIcons",
+   "version": "0.0.1"
+  }
+ ]
+}
