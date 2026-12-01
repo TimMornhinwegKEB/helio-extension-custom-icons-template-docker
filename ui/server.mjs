@@ -27,10 +27,26 @@ import {
   replaceIcon,
 } from "../scripts/icons.mjs";
 
-const HOST = "127.0.0.1";
-const PORT = Number(process.env.PORT) || 5178;
+function normalizeBasePath(value) {
+  const normalized = `/${String(value).trim()}`.replace(/\/+/g, "/").replace(/\/$/, "");
+  return normalized === "/" ? "" : normalized;
+}
+
+const HOST = process.env.HOST || "127.0.0.1";
+const PORT = Number(process.env.URL_PORT || process.env.PORT) || 5178;
+
+const FRONTEND_BASE = normalizeBasePath(process.env.FRONTEND_BASE || "/helio-icons");
+const API_BASE = normalizeBasePath(process.env.API_BASE || "/service/helio-icons");
+const TRUST_PROXY = process.env.TRUST_PROXY === "1";
+const ALLOWED_HOSTS = new Set(
+  String(process.env.ALLOWED_HOSTS || "localhost,127.0.0.1")
+    .split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean),
+);
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "public");
-const rollupBin = path.join(projectRoot, "node_modules", "rollup", "dist", "bin", "rollup");
+const rollupEntry = fileURLToPath(import.meta.resolve("rollup"));
+const rollupBin = path.resolve(path.dirname(rollupEntry), "../bin/rollup");
 
 // Single requests carry one SVG; batch uploads carry many. JSON escaping can
 // roughly double the SVG size, so allow some headroom. The UI splits large
@@ -57,6 +73,18 @@ function send(res, status, body, type = "application/json; charset=utf-8", cache
     "X-Content-Type-Options": "nosniff",
   });
   res.end(payload);
+}
+
+function sendFile(res, filePath, downloadName) {
+  const stat = fs.statSync(filePath);
+  res.writeHead(200, {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Content-Length": stat.size,
+    "Content-Disposition": `attachment; filename="${downloadName.replaceAll('"', "")}"`,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  fs.createReadStream(filePath).pipe(res);
 }
 
 function readJsonBody(req, maxBytes = MAX_SINGLE_BYTES) {
@@ -128,7 +156,7 @@ function runRollup() {
 async function build() {
   if (buildRunning) throw new UserError("A build is already running.", 409);
   if (!fs.existsSync(rollupBin)) {
-    throw new UserError('Rollup not found. Please run "npm install" first.', 500);
+    throw new UserError(`Rollup not found at ${rollupBin}.`, 500);
   }
   const outputFile = outputFileName(readCompanyConfig().companySlug);
   buildRunning = true;
@@ -147,6 +175,13 @@ async function build() {
 async function handleApi(req, res, url) {
   const { pathname } = url;
   const method = req.method;
+
+  if (pathname === "/health" && method === "GET") {
+    return send(res, 200, {
+      status: "ok",
+      service: "helio-icons",
+    });
+  }
 
   if (method !== "GET" && method !== "HEAD") {
     // Requiring JSON forces a CORS preflight for cross-origin requests,
@@ -209,6 +244,21 @@ async function handleApi(req, res, url) {
     return send(res, 200, await build());
   }
 
+  if (pathname === "/api/build/download" && method === "GET") {
+    const outputFile = outputFileName(readCompanyConfig().companySlug);
+    const filePath = path.join(projectRoot, outputFile);
+
+    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+      throw new UserError("No built extension found. Build the extension first.", 404);
+    }
+
+    return sendFile(res, filePath, path.basename(outputFile));
+  }
+
+  if (pathname === "/api/build" && method === "POST") {
+    // Always 200: a failed build is a normal result; `ok` and `log` describe it.
+    return send(res, 200, await build());
+  }
   throw new UserError("Not found.", 404);
 }
 
@@ -222,29 +272,89 @@ function serveStatic(res, pathname) {
   return send(res, 200, fs.readFileSync(filePath), type);
 }
 
+function extractHostname(hostHeader) {
+  const value = String(hostHeader ?? "").trim().toLowerCase();
+
+  // IPv6 host, optionally followed by a port.
+  if (value.startsWith("[")) {
+    const end = value.indexOf("]");
+    return end === -1 ? value : value.slice(1, end);
+  }
+
+  return value.replace(/:\d+$/, "");
+}
+
 function isAllowedHost(hostHeader) {
-  // Protects against DNS rebinding: only accept requests addressed to localhost.
-  const host = String(hostHeader ?? "").replace(/:\d+$/, "");
-  return host === "localhost" || host === "127.0.0.1";
+  if (TRUST_PROXY) return true;
+  return ALLOWED_HOSTS.has(extractHostname(hostHeader));
 }
 
 const server = http.createServer(async (req, res) => {
   let changesIcons = false;
+
   try {
-    if (!isAllowedHost(req.headers.host)) throw new UserError("Forbidden host.", 403);
-    const url = new URL(req.url, `http://${req.headers.host}`);
-    changesIcons = req.method !== "GET" && url.pathname.startsWith("/api/icons");
-    if (url.pathname.startsWith("/api/")) {
-      await handleApi(req, res, url);
-    } else if (req.method === "GET") {
-      serveStatic(res, url.pathname);
-    } else {
-      throw new UserError("Method not allowed.", 405);
+    if (!isAllowedHost(req.headers.host)) {
+      throw new UserError("Forbidden host.", 403);
     }
+
+    const url = new URL(req.url, `http://${req.headers.host}`);
+
+    if (url.pathname === "/") {
+      res.writeHead(302, {
+        Location: `${FRONTEND_BASE}/`,
+        "Cache-Control": "no-store",
+      });
+      res.end();
+      return;
+    }
+
+    if (url.pathname === FRONTEND_BASE) {
+      res.writeHead(308, {
+        Location: `${FRONTEND_BASE}/`,
+        "Cache-Control": "no-store",
+      });
+      res.end();
+      return;
+    }
+
+    if (url.pathname === API_BASE || url.pathname.startsWith(`${API_BASE}/`)) {
+      const apiPath = url.pathname.slice(API_BASE.length) || "/";
+      const apiUrl = new URL(url);
+      apiUrl.pathname = apiPath;
+
+      changesIcons =
+        req.method !== "GET" &&
+        req.method !== "HEAD" &&
+        apiPath.startsWith("/icons");
+
+      await handleApi(req, res, apiUrl);
+      return;
+    }
+
+    if (
+      url.pathname === FRONTEND_BASE ||
+      url.pathname.startsWith(`${FRONTEND_BASE}/`)
+    ) {
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        throw new UserError("Method not allowed.", 405);
+      }
+
+      const staticPath = url.pathname.slice(FRONTEND_BASE.length) || "/";
+      serveStatic(res, staticPath);
+      return;
+    }
+
+    throw new UserError("Not found.", 404);
   } catch (error) {
     const status = error instanceof UserError ? error.status : 500;
+
     if (status === 500) console.error(error);
-    if (!res.headersSent) send(res, status, { error: error.message });
+
+    if (!res.headersSent) {
+      send(res, status, {
+        error: status === 500 ? "Internal server error." : error.message,
+      });
+    }
   } finally {
     if (changesIcons) syncIconsFile();
   }
@@ -263,6 +373,8 @@ server.on("error", (error) => {
 syncIconsFile();
 
 server.listen(PORT, HOST, () => {
-  console.log(`HELIO custom icons UI running at http://localhost:${PORT}`);
+  console.log(`HELIO custom icons UI listening on http://${HOST}:${PORT}`);
+  console.log(`Frontend: ${FRONTEND_BASE}/`);
+  console.log(`API: ${API_BASE}/`);
   console.log("Press Ctrl+C to stop.");
 });

@@ -3,3 +3,9 @@ lib
 *.log
 *storybook.log
 install-state.gz
+coverage
+.DS_Store
+.vscode
+.idea
+.git
+.gitignore

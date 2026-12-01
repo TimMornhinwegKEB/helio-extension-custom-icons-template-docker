@@ -8,16 +8,27 @@ let icons = [];
 
 // ---------------------------------------------------------------------------
 // API
+const API_BASE = "/service/helio-icons";
+
+function apiUrl(pathname = "") {
+  return `${API_BASE}${pathname}`;
+}
 
 async function api(method, url, body) {
   const options = { method, headers: {} };
+
   if (method !== "GET") {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body ?? {});
   }
-  const response = await fetch(url, options);
+
+  const response = await fetch(apiUrl(url), options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `Error ${response.status}`);
+
+  if (!response.ok) {
+    throw new Error(data.error || `Error ${response.status}`);
+  }
+
   return data;
 }
 
@@ -144,7 +155,7 @@ function baseName(fileName) {
 
 function iconUrl(icon) {
   // `version` changes with the file, so unchanged previews come from the browser cache.
-  return `/api/icons/${encodeURIComponent(icon.fileName)}?v=${encodeURIComponent(icon.version)}`;
+  return apiUrl(`/api/icons/${encodeURIComponent(icon.fileName)}?v=${encodeURIComponent(icon.version)}`);
 }
 
 function filteredIcons() {
@@ -304,7 +315,7 @@ async function deleteFiles(fileNames) {
     );
   } catch (error) {
     setStatus(status, error.message, "error");
-    await loadIcons().catch(() => {});
+    await loadIcons().catch(() => { });
   }
 }
 
@@ -440,7 +451,7 @@ async function filesFromEntry(entry) {
   const reader = entry.createReader();
   const entries = [];
   // readEntries returns results in chunks; call it until it returns nothing.
-  for (;;) {
+  for (; ;) {
     const chunk = await new Promise((resolve) => reader.readEntries(resolve, () => resolve([])));
     if (chunk.length === 0) break;
     entries.push(...chunk);
@@ -615,14 +626,13 @@ async function uploadFiles(fileList) {
     const errors = done.error.map(describeResult);
     setStatus(
       status,
-      `${parts.join(", ")}.${errors.length ? ` ${errors.join(" · ")}` : ""}${
-        lastChanges.size ? " Choose “Changed in last upload” to review them." : ""
+      `${parts.join(", ")}.${errors.length ? ` ${errors.join(" · ")}` : ""}${lastChanges.size ? " Choose “Changed in last upload” to review them." : ""
       }`,
       errors.length ? "error" : "success",
     );
   } catch (error) {
     setStatus(status, error.message, "error");
-    await loadIcons().catch(() => {});
+    await loadIcons().catch(() => { });
   } finally {
     setUploadBusy(false);
   }
@@ -658,19 +668,28 @@ window.addEventListener("drop", (event) => event.preventDefault());
 
 // ---------------------------------------------------------------------------
 // Build
-
+$("#download-button").addEventListener("click", () => {
+  window.location.href = apiUrl("/api/build/download");
+});
 $("#build-button").addEventListener("click", async () => {
   const button = $("#build-button");
+  const downloadButton = $("#download-button");
   const status = $("#build-status");
   const logWrapper = $("#build-log-wrapper");
+
   button.disabled = true;
+  downloadButton.hidden = true;
   setStatus(status, "Building …");
+
   try {
     const result = await api("POST", "/api/build");
+
     $("#build-log").textContent = result.log ?? "";
     logWrapper.hidden = !result.log;
+
     if (result.ok) {
       setStatus(status, `Done: ${result.outputFile}`, "success");
+      downloadButton.hidden = false;
       logWrapper.open = false;
     } else {
       setStatus(status, "Build failed. See the build log for details.", "error");

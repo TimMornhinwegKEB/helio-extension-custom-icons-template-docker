@@ -1,199 +1,218 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HELIO Custom Icons</title>
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <header class="page-header">
-      <h1>HELIO Custom Icons</h1>
-      <p class="muted">Manage your icons, set your company domain and build the extension.</p>
-    </header>
 
-    <main>
-      <section class="card" aria-labelledby="company-title">
-        <h2 id="company-title">Company</h2>
-        <form id="company-form" class="company-form">
-          <label>
-            <span>Company domain</span>
-            <input id="company-domain" name="companyDomain" required placeholder="my-company.com" inputmode="url" autocomplete="off" spellcheck="false" />
-            <small class="muted">For example <code>hmi-project.com</code>. Namespace and file name are derived from it.</small>
-          </label>
-          <label>
-            <span>Display name <span class="muted">(optional)</span></span>
-            <input id="display-name" name="displayName" maxlength="100" autocomplete="organization" />
-            <small class="muted">Shown in HELIO as icon category and extension name. Uses the domain if empty.</small>
-          </label>
-          <div class="form-actions">
-            <button type="submit" class="primary">Save</button>
-            <span id="company-status" class="status" role="status"></span>
-          </div>
-        </form>
-        <dl class="summary">
-          <dt>Icon category in HELIO</dt><dd id="preview-category">–</dd>
-          <dt>Namespace</dt><dd><code id="preview-namespace">–</code></dd>
-          <dt>Output file</dt><dd><code id="preview-output">–</code></dd>
-        </dl>
-      </section>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HELIO Custom Icons</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
 
-      <section class="card" aria-labelledby="build-title">
-        <h2 id="build-title">Build extension</h2>
-        <p class="muted">
-          Creates the extension file in the <code>lib/</code> folder. Load this file in HELIO under
-          Settings → Extensions → “Add Extension”.
-        </p>
+<body>
+  <header class="page-header">
+    <h1>HELIO Custom Icons</h1>
+    <p class="muted">
+      Builds the extension and makes it available for download. Load the downloaded file in HELIO under
+      Settings → Extensions → “Add Extension”.
+    </p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="company-title">
+      <h2 id="company-title">Company</h2>
+      <form id="company-form" class="company-form">
+        <label>
+          <span>Company domain</span>
+          <input id="company-domain" name="companyDomain" required placeholder="my-company.com" inputmode="url"
+            autocomplete="off" spellcheck="false" />
+          <small class="muted">For example <code>hmi-project.com</code>. Namespace and file name are derived from
+            it.</small>
+        </label>
+        <label>
+          <span>Display name <span class="muted">(optional)</span></span>
+          <input id="display-name" name="displayName" maxlength="100" autocomplete="organization" />
+          <small class="muted">Shown in HELIO as icon category and extension name. Uses the domain if empty.</small>
+        </label>
         <div class="form-actions">
-          <button id="build-button" type="button" class="primary">Build extension</button>
-          <span id="build-status" class="status" role="status"></span>
+          <button type="submit" class="primary">Save</button>
+          <span id="company-status" class="status" role="status"></span>
         </div>
-        <details id="build-log-wrapper" hidden>
-          <summary>Build log</summary>
-          <pre id="build-log"></pre>
-        </details>
-      </section>
+      </form>
+      <dl class="summary">
+        <dt>Icon category in HELIO</dt>
+        <dd id="preview-category">–</dd>
+        <dt>Namespace</dt>
+        <dd><code id="preview-namespace">–</code></dd>
+        <dt>Output file</dt>
+        <dd><code id="preview-output">–</code></dd>
+      </dl>
+    </section>
 
-      <section class="card icons-card" aria-labelledby="icons-title">
-        <div class="icons-toolbar">
-          <h2 id="icons-title">Icons <span id="icon-count" class="count"></span></h2>
-          <div class="toolbar-controls">
-            <input id="icon-search" type="search" placeholder="Search icons" aria-label="Search icons" spellcheck="false" autocomplete="off" />
-            <select id="icon-filter" aria-label="Filter icons">
-              <option value="all">All icons</option>
-              <option value="changed">Changed in last upload</option>
-              <option value="fixed">Fixed color only</option>
-            </select>
-            <label class="button primary upload-button">
-              Upload SVGs
-              <input id="file-input" class="upload-input" type="file" accept=".svg,image/svg+xml" multiple hidden />
-            </label>
-            <label class="button upload-button">
-              Upload folder
-              <input id="folder-input" class="upload-input" type="file" webkitdirectory multiple hidden />
-            </label>
-          </div>
-          <div id="selection-bar" class="selection-bar" hidden>
-            <label class="select-all">
-              <input id="select-all" type="checkbox" />
-              <span id="select-all-label">Select all</span>
-            </label>
-            <span id="selection-info" class="muted small" aria-live="polite"></span>
-            <button id="clear-selection" type="button" class="link-button" hidden>Clear selection</button>
-            <button id="delete-selected" type="button" class="danger" disabled>Delete selected</button>
-          </div>
-        </div>
-        <div id="drop-zone" class="drop-zone">
-          <p>
-            Drop SVG files or a folder here. Icons with the same name are <strong>replaced</strong>,
-            new ones are added. You can review the changes before they are saved.
-          </p>
-          <p class="muted small">
-            Tip: <code>fill="currentColor"</code> lets HELIO handle the correct color.
-          </p>
-        </div>
-        <p id="icons-status" class="status" role="status" aria-live="polite"></p>
-        <ul id="icon-grid" class="icon-grid"></ul>
-        <p id="icons-empty" class="muted" hidden>No icons yet.</p>
-        <p id="icons-no-match" class="muted" hidden>No icons match your search.</p>
-        <div id="show-more-wrapper" class="show-more" hidden>
-          <span id="show-more-info" class="muted small"></span>
-          <button id="show-more" type="button">Show more</button>
-        </div>
-        <input id="replace-input" type="file" accept=".svg,image/svg+xml" hidden />
-      </section>
-    </main>
+    <section class="card" aria-labelledby="build-title">
+      <h2 id="build-title">Build extension</h2>
+      <p class="muted">
+        Creates the extension file in the <code>lib/</code> folder. Load this file in HELIO under
+        Settings → Extensions → “Add Extension”.
+      </p>
+      <div class="form-actions">
+        <button id="build-button" type="button" class="primary">Build extension</button>
+        <button id="download-button" type="button" hidden>Download extension</button>
+        <span id="build-status" class="status" role="status"></span>
+      </div>
+      <details id="build-log-wrapper" hidden>
+        <summary>Build log</summary>
+        <pre id="build-log"></pre>
+      </details>
+    </section>
 
-    <dialog id="company-dialog" class="dialog" aria-labelledby="company-dialog-title">
-      <form method="dialog">
-        <h2 id="company-dialog-title">Change company domain?</h2>
+    <section class="card icons-card" aria-labelledby="icons-title">
+      <div class="icons-toolbar">
+        <h2 id="icons-title">Icons <span id="icon-count" class="count"></span></h2>
+        <div class="toolbar-controls">
+          <input id="icon-search" type="search" placeholder="Search icons" aria-label="Search icons" spellcheck="false"
+            autocomplete="off" />
+          <select id="icon-filter" aria-label="Filter icons">
+            <option value="all">All icons</option>
+            <option value="changed">Changed in last upload</option>
+            <option value="fixed">Fixed color only</option>
+          </select>
+          <label class="button primary upload-button">
+            Upload SVGs
+            <input id="file-input" class="upload-input" type="file" accept=".svg,image/svg+xml" multiple hidden />
+          </label>
+          <label class="button upload-button">
+            Upload folder
+            <input id="folder-input" class="upload-input" type="file" webkitdirectory multiple hidden />
+          </label>
+        </div>
+        <div id="selection-bar" class="selection-bar" hidden>
+          <label class="select-all">
+            <input id="select-all" type="checkbox" />
+            <span id="select-all-label">Select all</span>
+          </label>
+          <span id="selection-info" class="muted small" aria-live="polite"></span>
+          <button id="clear-selection" type="button" class="link-button" hidden>Clear selection</button>
+          <button id="delete-selected" type="button" class="danger" disabled>Delete selected</button>
+        </div>
+      </div>
+      <div id="drop-zone" class="drop-zone">
         <p>
-          You are about to change the company domain from <strong id="dialog-old-name"></strong> to
-          <strong id="dialog-new-name"></strong>. This also changes the namespace:
+          Drop SVG files or a folder here. Icons with the same name are <strong>replaced</strong>,
+          new ones are added. You can review the changes before they are saved.
         </p>
-        <dl class="summary change-summary">
-          <dt>Namespace</dt>
-          <dd><code id="dialog-old-namespace"></code> → <code id="dialog-new-namespace"></code></dd>
-          <dt>Output file</dt>
-          <dd><code id="dialog-new-output"></code></dd>
-        </dl>
-        <div class="warning-box">
-          <p><strong>What this means</strong></p>
-          <ul>
-            <li>HELIO identifies your icons by namespace and icon name. With a new namespace, HELIO treats the next build as a <strong>different extension</strong>.</li>
-            <li>Icons from this extension that are already used in existing HELIO projects <strong>will no longer be found</strong> there. You would have to select them again in every project.</li>
-            <li>Files built earlier in <code>lib/</code> are kept. Load the newly built file in HELIO.</li>
-          </ul>
-        </div>
         <p class="muted small">
-          Tip: Changing only the display name keeps the namespace and does not show this dialog.
-          The same applies to writing the domain differently, e.g. with <code>https://</code>, <code>www.</code> or capital letters.
+          Tip: <code>fill="currentColor"</code> lets HELIO handle the correct color.
         </p>
-        <div class="dialog-actions">
-          <button value="cancel" autofocus>Cancel</button>
-          <button value="confirm" class="danger">Change company domain</button>
-        </div>
-      </form>
-    </dialog>
+      </div>
+      <p id="icons-status" class="status" role="status" aria-live="polite"></p>
+      <ul id="icon-grid" class="icon-grid"></ul>
+      <p id="icons-empty" class="muted" hidden>No icons yet.</p>
+      <p id="icons-no-match" class="muted" hidden>No icons match your search.</p>
+      <div id="show-more-wrapper" class="show-more" hidden>
+        <span id="show-more-info" class="muted small"></span>
+        <button id="show-more" type="button">Show more</button>
+      </div>
+      <input id="replace-input" type="file" accept=".svg,image/svg+xml" hidden />
+    </section>
+  </main>
 
-    <dialog id="upload-dialog" class="dialog list-dialog" aria-labelledby="upload-dialog-title">
-      <form method="dialog">
-        <h2 id="upload-dialog-title">Review upload</h2>
-        <p id="upload-summary"></p>
-        <ul id="upload-chips" class="chips"></ul>
-        <div id="upload-groups"></div>
-        <p class="muted small" id="upload-replace-note">
-          Replaced icons keep their name, so HELIO projects that already use them keep working and show the new
-          version after you rebuild and load the extension.
+  <dialog id="company-dialog" class="dialog" aria-labelledby="company-dialog-title">
+    <form method="dialog">
+      <h2 id="company-dialog-title">Change company domain?</h2>
+      <p>
+        You are about to change the company domain from <strong id="dialog-old-name"></strong> to
+        <strong id="dialog-new-name"></strong>. This also changes the namespace:
+      </p>
+      <dl class="summary change-summary">
+        <dt>Namespace</dt>
+        <dd><code id="dialog-old-namespace"></code> → <code id="dialog-new-namespace"></code></dd>
+        <dt>Output file</dt>
+        <dd><code id="dialog-new-output"></code></dd>
+      </dl>
+      <div class="warning-box">
+        <p><strong>What this means</strong></p>
+        <ul>
+          <li>HELIO identifies your icons by namespace and icon name. With a new namespace, HELIO treats the next build
+            as a <strong>different extension</strong>.</li>
+          <li>Icons from this extension that are already used in existing HELIO projects <strong>will no longer be
+              found</strong> there. You would have to select them again in every project.</li>
+          <li>Files built earlier in <code>lib/</code> are kept. Load the newly built file in HELIO.</li>
+        </ul>
+      </div>
+      <p class="muted small">
+        Tip: Changing only the display name keeps the namespace and does not show this dialog.
+        The same applies to writing the domain differently, e.g. with <code>https://</code>, <code>www.</code> or
+        capital letters.
+      </p>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="confirm" class="danger">Change company domain</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="upload-dialog" class="dialog list-dialog" aria-labelledby="upload-dialog-title">
+    <form method="dialog">
+      <h2 id="upload-dialog-title">Review upload</h2>
+      <p id="upload-summary"></p>
+      <ul id="upload-chips" class="chips"></ul>
+      <div id="upload-groups"></div>
+      <p class="muted small" id="upload-replace-note">
+        Replaced icons keep their name, so HELIO projects that already use them keep working and show the new
+        version after you rebuild and load the extension.
+      </p>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button id="upload-confirm" value="confirm" class="primary">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" class="dialog list-dialog" aria-labelledby="delete-dialog-title">
+    <form method="dialog">
+      <h2 id="delete-dialog-title">Delete icons?</h2>
+      <div class="warning-box">
+        <p>
+          HELIO projects that already use these icons will <strong>no longer find them</strong> after the next build.
+          The files are removed from <code>src/svg/</code>; you can only get them back from version control or by
+          uploading them again.
         </p>
-        <div class="dialog-actions">
-          <button value="cancel" autofocus>Cancel</button>
-          <button id="upload-confirm" value="confirm" class="primary">Save changes</button>
-        </div>
+      </div>
+      <details class="list-group" open>
+        <summary id="delete-list-summary"></summary>
+        <ul id="delete-list"></ul>
+      </details>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button id="delete-confirm" value="confirm" class="danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="icon-template">
+    <li class="icon-card">
+      <div class="icon-preview">
+        <label class="select-box"><input type="checkbox" class="select-icon" /></label>
+        <img alt="" width="48" height="48" loading="lazy" decoding="async" />
+      </div>
+      <form class="rename-form">
+        <input class="icon-name" aria-label="Icon name" maxlength="100" spellcheck="false" />
       </form>
-    </dialog>
+      <div class="icon-meta">
+        <span class="muted small helio-name"></span>
+        <span class="badge change-badge" hidden></span>
+        <span class="badge fixed-badge" hidden
+          title="This SVG does not use currentColor, so it will not take on the text color in HELIO.">fixed color</span>
+      </div>
+      <div class="card-actions">
+        <button type="button" class="replace link-button"
+          title="Upload a new version of this icon. The name stays the same.">Replace…</button>
+        <button type="button" class="delete danger-link">Delete</button>
+      </div>
+    </li>
+  </template>
 
-    <dialog id="delete-dialog" class="dialog list-dialog" aria-labelledby="delete-dialog-title">
-      <form method="dialog">
-        <h2 id="delete-dialog-title">Delete icons?</h2>
-        <div class="warning-box">
-          <p>
-            HELIO projects that already use these icons will <strong>no longer find them</strong> after the next build.
-            The files are removed from <code>src/svg/</code>; you can only get them back from version control or by uploading them again.
-          </p>
-        </div>
-        <details class="list-group" open>
-          <summary id="delete-list-summary"></summary>
-          <ul id="delete-list"></ul>
-        </details>
-        <div class="dialog-actions">
-          <button value="cancel" autofocus>Cancel</button>
-          <button id="delete-confirm" value="confirm" class="danger">Delete</button>
-        </div>
-      </form>
-    </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
 
-    <template id="icon-template">
-      <li class="icon-card">
-        <div class="icon-preview">
-          <label class="select-box"><input type="checkbox" class="select-icon" /></label>
-          <img alt="" width="48" height="48" loading="lazy" decoding="async" />
-        </div>
-        <form class="rename-form">
-          <input class="icon-name" aria-label="Icon name" maxlength="100" spellcheck="false" />
-        </form>
-        <div class="icon-meta">
-          <span class="muted small helio-name"></span>
-          <span class="badge change-badge" hidden></span>
-          <span class="badge fixed-badge" hidden title="This SVG does not use currentColor, so it will not take on the text color in HELIO.">fixed color</span>
-        </div>
-        <div class="card-actions">
-          <button type="button" class="replace link-button" title="Upload a new version of this icon. The name stays the same.">Replace…</button>
-          <button type="button" class="delete danger-link">Delete</button>
-        </div>
-      </li>
-    </template>
-
-    <script type="module" src="app.js"></script>
-  </body>
 </html>
