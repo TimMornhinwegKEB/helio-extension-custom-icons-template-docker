@@ -3,10 +3,6 @@ FROM node:24-bookworm-slim
 WORKDIR /app
 
 ENV HUSKY=0
-ENV HOST=0.0.0.0
-ENV URL_PORT=5178
-ENV FRONTEND_BASE=/helio-icons
-ENV API_BASE=/service/helio-icons
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
@@ -26,10 +22,8 @@ COPY --chown=node:node ui ./ui
 RUN mkdir -p /app/lib \
  && chown -R node:node /app
 
-ENV NODE_ENV=production
-
 USER node
 
-EXPOSE ${URL_PORT}
+EXPOSE 5178
 
 CMD ["node", "ui/server.mjs"]

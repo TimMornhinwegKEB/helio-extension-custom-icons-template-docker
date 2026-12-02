@@ -1,39 +1,42 @@
 {
- "name": "HelioIcons",
- "version": "0.0.1",
- "metadata": {
-  "displayName": "HELIO Custom Icons",
-  "description": "Manage custom SVG icons and build downloadable HELIO icon extensions.",
-  "icon": "",
-  "author": "KEB Automation KG",
-  "licence": "internal usage only"
- },
- "config": {
-  "containerName": "helio-icons",
-  "environmentVariables": {
-   "HOST": "0.0.0.0",
-   "URL_PORT": "5178",
-   "FRONTEND_BASE": "/helio-icons",
-   "API_BASE": "/service/helio-icons"
+  "name": "HelioIcons",
+  "requiredNoaCoreVersion": "1.3.0",
+  "version": "0.0.3",
+  "metadata": {
+    "description": "Manage custom SVG icons and build downloadable HELIO icon extensions.",
+    "displayName": "HELIO Custom Icons",
+    "icon": "",
+    "author": "KEB Automation KG",
+    "licence": "Copyright by KEB Automation KG, Germany. All rights reserved.",
+    "releaseNotes": "Initial release of the HELIO Custom Icons service."
   },
-  "hubConfig": {
-   "proxyConfigs": [
-    {
-     "proxyPath": "/helio-icons",
-     "withMiddleware": false,
-     "containerPort": 5178
+  "config": {
+    "network": "redis_network",
+    "environmentVariables": {
+      "HOST": "0.0.0.0",
+      "URL_PORT": "5178",
+      "FRONTEND_BASE": "/helio-icons",
+      "API_BASE": "/service/helio-icons",
+      "TRUST_PROXY": "1"
     },
-    {
-     "proxyPath": "/service/helio-icons",
-     "withMiddleware": false,
-     "containerPort": 5178
+    "hubConfig": {
+      "proxyConfigs": [
+        {
+          "proxyPath": "/helio-icons",
+          "withMiddleware": false,
+          "containerPort": 5178
+        },
+        {
+          "proxyPath": "/service/helio-icons",
+          "withMiddleware": false,
+          "containerPort": 5178
+        }
+      ],
+      "tileConfig": {
+        "name": "HELIO Custom Icons",
+        "uri": "/helio-icons",
+        "integratedView": false
+      }
     }
-   ],
-   "tileConfig": {
-    "name": "HELIO Custom Icons",
-    "uri": "/helio-icons/",
-    "integratedView": false
-   }
   }
- }
 }

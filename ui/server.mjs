@@ -1,5 +1,3 @@
-// Local web interface for managing icons, the company domain and building the
-// extension. Start with `npm run ui`. Binds to 127.0.0.1 only.
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -32,14 +30,14 @@ function normalizeBasePath(value) {
   return normalized === "/" ? "" : normalized;
 }
 
-const HOST = process.env.HOST || "127.0.0.1";
+const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.URL_PORT || process.env.PORT) || 5178;
 
 const FRONTEND_BASE = normalizeBasePath(process.env.FRONTEND_BASE || "/helio-icons");
 const API_BASE = normalizeBasePath(process.env.API_BASE || "/service/helio-icons");
 const TRUST_PROXY = process.env.TRUST_PROXY === "1";
 const ALLOWED_HOSTS = new Set(
-  String(process.env.ALLOWED_HOSTS || "localhost,127.0.0.1")
+  String(process.env.ALLOWED_HOSTS || "localhost,0.0.0.0")
     .split(",")
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean),
@@ -255,10 +253,6 @@ async function handleApi(req, res, url) {
     return sendFile(res, filePath, path.basename(outputFile));
   }
 
-  if (pathname === "/api/build" && method === "POST") {
-    // Always 200: a failed build is a normal result; `ok` and `log` describe it.
-    return send(res, 200, await build());
-  }
   throw new UserError("Not found.", 404);
 }
 
@@ -299,21 +293,12 @@ const server = http.createServer(async (req, res) => {
 
     const url = new URL(req.url, `http://${req.headers.host}`);
 
-    if (url.pathname === "/") {
-      res.writeHead(302, {
-        Location: `${FRONTEND_BASE}/`,
-        "Cache-Control": "no-store",
-      });
-      res.end();
-      return;
-    }
-
     if (url.pathname === FRONTEND_BASE) {
-      res.writeHead(308, {
-        Location: `${FRONTEND_BASE}/`,
-        "Cache-Control": "no-store",
-      });
-      res.end();
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        throw new UserError("Method not allowed.", 405);
+      }
+
+      serveStatic(res, "/");
       return;
     }
 
@@ -325,16 +310,13 @@ const server = http.createServer(async (req, res) => {
       changesIcons =
         req.method !== "GET" &&
         req.method !== "HEAD" &&
-        apiPath.startsWith("/icons");
+        apiPath.startsWith("/api/icons");
 
       await handleApi(req, res, apiUrl);
       return;
     }
 
-    if (
-      url.pathname === FRONTEND_BASE ||
-      url.pathname.startsWith(`${FRONTEND_BASE}/`)
-    ) {
+    if (url.pathname.startsWith(`${FRONTEND_BASE}/`)) {
       if (req.method !== "GET" && req.method !== "HEAD") {
         throw new UserError("Method not allowed.", 405);
       }
@@ -359,7 +341,6 @@ const server = http.createServer(async (req, res) => {
     if (changesIcons) syncIconsFile();
   }
 });
-
 server.on("error", (error) => {
   if (error.code === "EADDRINUSE") {
     console.error(`Port ${PORT} is already in use. Start with another port, e.g. PORT=5179 npm run ui`);
