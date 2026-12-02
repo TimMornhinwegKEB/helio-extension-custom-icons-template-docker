@@ -10,3 +10,4 @@ coverage
 .git
 .gitignore
 *.tar
+*.tar.gz
