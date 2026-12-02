@@ -9,3 +9,4 @@ coverage
 .idea
 .git
 .gitignore
+*.tar
